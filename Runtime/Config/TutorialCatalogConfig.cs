@@ -27,21 +27,25 @@ namespace Dreamy.Tutorial
                 var stepIds = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var step in flow.Steps)
                 {
+                    string location = $"Flow '{flow.Id}', step '{step?.Id ?? "<null>"}': ";
                     if (step == null || string.IsNullOrWhiteSpace(step.Id) || !stepIds.Add(step.Id) ||
                         string.IsNullOrWhiteSpace(step.MessageKey) || !Enum.IsDefined(typeof(TutorialCompletionMode), step.CompletionMode))
-                        Fail("Step IDs, message keys and completion modes must be valid.");
+                        Fail(location + "Step IDs, message keys and completion modes must be valid.");
                     bool hasTarget = !string.IsNullOrWhiteSpace(step.TargetId);
                     if (step.CompletionMode == TutorialCompletionMode.TargetClick && !hasTarget)
-                        Fail("Target click requires a targetId.");
-                    foreach (var ids in new[] { step.FocusTargetIds, step.InputTargetIds })
+                        Fail(location + "Target click requires a targetId.");
+                    foreach (var ids in new[] { step.FocusTargetIds, step.InputTargetIds, step.BlockedInputScopes })
                         if (ids.Any(string.IsNullOrWhiteSpace) || ids.Distinct(StringComparer.Ordinal).Count() != ids.Count)
-                            Fail("Focus/input target IDs must be nonempty and unique within each list.");
+                            Fail(location + "Target IDs and input scopes must be nonempty and unique within each list.");
+                    if (step.WaitingTimeoutSeconds.HasValue && (double.IsNaN(step.WaitingTimeoutSeconds.Value) ||
+                        double.IsInfinity(step.WaitingTimeoutSeconds.Value) || step.WaitingTimeoutSeconds.Value < 0))
+                        Fail(location + "Waiting timeout must be finite and nonnegative.");
                     if (step.BlockOutsideTarget && step.InputTargetIds.Count == 0)
-                        Fail("Target blocking requires at least one input target.");
+                        Fail(location + "Target blocking requires at least one input target.");
                     if (step.BlockOutsideTarget && step.CompletionMode == TutorialCompletionMode.TargetClick && !step.InputTargetIds.Contains(step.TargetId))
-                        Fail("Blocked TargetClick steps must allow input to targetId.");
+                        Fail(location + "Blocked TargetClick steps must allow input to targetId.");
                     if (step.CompletionMode == TutorialCompletionMode.HostSignal && string.IsNullOrWhiteSpace(step.SignalKey))
-                        Fail("HostSignal requires a signalKey.");
+                        Fail(location + "HostSignal requires a signalKey.");
                 }
                 if (flow.StepMigrations == null || flow.StepMigrations.Any(m => string.IsNullOrWhiteSpace(m.Key) || !stepIds.Contains(m.Value)))
                     Fail("Each migration must map an old step ID to an existing step ID.");

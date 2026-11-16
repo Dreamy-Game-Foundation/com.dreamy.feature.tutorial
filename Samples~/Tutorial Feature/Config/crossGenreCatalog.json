@@ -1,0 +1,18 @@
+{
+  "catalogId": "cross-genre-examples",
+  "revision": 1,
+  "flows": [
+    { "id": "puzzle", "steps": [
+      { "id": "place-piece", "messageKey": "tutorial.puzzle.place", "completionMode": "HostSignal", "signalKey": "piece.placed", "focusTargetIds": ["board"], "inputTargetIds": ["board"], "blockOutsideTarget": true, "waitingTimeoutSeconds": 8, "blockedInputScopes": ["puzzle.other-actions"] }
+    ] },
+    { "id": "action", "steps": [
+      { "id": "move-and-hit", "messageKey": "tutorial.action.practice", "completionMode": "HostSignal", "signalKey": "practice.confirmed", "blockedInputScopes": ["player.special"] }
+    ] },
+    { "id": "idle", "steps": [
+      { "id": "upgrade-production", "messageKey": "tutorial.idle.upgrade", "completionMode": "HostSignal", "signalKey": "production.reached", "blockedInputScopes": ["ui.other-shops"] }
+    ] },
+    { "id": "simulation", "steps": [
+      { "id": "place-building", "messageKey": "tutorial.simulation.build", "completionMode": "HostSignal", "signalKey": "building.placed", "focusTargetIds": ["building"], "inputTargetIds": [], "waitingTimeoutSeconds": 8, "blockedInputScopes": ["world.demolish"] }
+    ] }
+  ]
+}

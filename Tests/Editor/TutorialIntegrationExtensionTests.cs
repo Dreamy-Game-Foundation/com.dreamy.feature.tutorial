@@ -10,10 +10,11 @@ namespace Dreamy.Tutorial.Tests
 {
     public sealed class TutorialIntegrationExtensionTests
     {
-        private sealed class Target : ITutorialTarget
+        private sealed class Target : ITutorialTarget, ITutorialTargetDiagnostics
         {
             public string Id { get; set; }
             public bool IsAvailable { get; set; } = true;
+            public string UnavailableReason => "fixture.disabled";
             public event Action Clicked;
             public void Click() => Clicked?.Invoke();
         }
@@ -81,6 +82,25 @@ namespace Dreamy.Tutorial.Tests
             Assert.That(legacy.InputTargetIds, Is.EqualTo(new[] { "a" }));
             var explicitEmpty = Catalog(",\"targetId\":\"a\",\"focusTargetIds\":[]").Flows[0].Steps[0];
             Assert.That(explicitEmpty.FocusTargetIds, Is.Empty); Assert.That(explicitEmpty.RequiresTargets, Is.True);
+        }
+        [Test] public void StepTimeoutOverride_AndDiagnosticsSnapshotTrackMissingTargets()
+        {
+            double clock = 0; int notifications = 0;
+            var model = new TutorialModel(Catalog(",\"focusTargetIds\":[\"pickup\"],\"waitingTimeoutSeconds\":2"), new TutorialTestStore());
+            var resolver = new Resolver(); var view = new View();
+            using var presenter = new TutorialPresenter(model, view, resolver, new TutorialWaitingOptions {
+                Clock = () => clock, TimeoutSeconds = 100, TargetTimedOut = _ => notifications++ });
+            model.TryStart("flow"); presenter.Show(); clock = 3; presenter.Tick();
+            var snapshot = presenter.GetDiagnostics();
+            Assert.That(snapshot.UnavailableTargetIds, Is.EqualTo(new[] { "pickup" }));
+            Assert.That(snapshot.TimedOut, Is.True); Assert.That(snapshot.WaitingSeconds, Is.EqualTo(3));
+            Assert.That(snapshot.UnavailableTargets[0].ReasonCode, Is.EqualTo("target.missing"));
+            resolver.Items.Add("pickup", new Target { Id = "pickup" }); presenter.Tick();
+            Assert.That(presenter.GetDiagnostics().UnavailableTargetIds, Is.Empty);
+            Assert.That(snapshot.UnavailableTargetIds.Count, Is.EqualTo(1), "Snapshots must not borrow mutable tick lists.");
+            Assert.That(notifications, Is.EqualTo(1));
+            ((Target)resolver.Items["pickup"]).IsAvailable = false; presenter.Tick();
+            Assert.That(presenter.GetDiagnostics().UnavailableTargets[0].ReasonCode, Is.EqualTo("fixture.disabled"));
         }
     }
 }

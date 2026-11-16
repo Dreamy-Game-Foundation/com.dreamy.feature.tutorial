@@ -4,10 +4,34 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 namespace Dreamy.Tutorial.Tests
 {
     public sealed class TutorialLifecycleTests
     {
+        [UnityTest] public IEnumerator WorldTarget_UsesOwningPhysicsScene()
+        {
+            var scene = SceneManager.CreateScene("TutorialLocalPhysics", new CreateSceneParameters(LocalPhysicsMode.Physics3D));
+            var root = new GameObject("LocalPhysicsTarget"); SceneManager.MoveGameObjectToScene(root, scene);
+            try
+            {
+                var registry = root.AddComponent<TutorialTargetRegistry>();
+                var camera = root.AddComponent<Camera>(); camera.transform.position = new Vector3(0, 0, -8);
+                var cube = GameObject.CreatePrimitive(PrimitiveType.Cube); cube.transform.SetParent(root.transform, false);
+                cube.transform.position = Vector3.zero;
+                var target = cube.AddComponent<TutorialWorldTarget>();
+                target.Configure("cube", registry, camera, cube.GetComponent<Collider>());
+                scene.GetPhysicsScene().Simulate(.02f);
+                Vector2 point = camera.WorldToScreenPoint(cube.transform.position);
+                Assert.That(target.IsAvailable, Is.True); Assert.That(target.ContainsInput(point), Is.True);
+                var blocker = GameObject.CreatePrimitive(PrimitiveType.Cube); blocker.transform.SetParent(root.transform, false);
+                blocker.transform.position = new Vector3(0, 0, -4); scene.GetPhysicsScene().Simulate(.02f);
+                Assert.That(target.ContainsInput(point), Is.False);
+                blocker.SetActive(false); cube.SetActive(false); Assert.That(target.IsAvailable, Is.False);
+            }
+            finally { Object.DestroyImmediate(root); }
+            yield return SceneManager.UnloadSceneAsync(scene);
+        }
         [UnityTest] public IEnumerator DisabledAndDestroyedWorldTarget_Unregisters()
         {
             var root = new GameObject("TutorialLifecycle");

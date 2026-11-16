@@ -6,6 +6,7 @@ namespace Dreamy.Tutorial
     public sealed class TutorialPresenter : ITickedPanelPresenter
     {
         private readonly ITutorialService service;
+        public ITutorialService Service => service;
         private readonly ITutorialView view;
         private readonly ITutorialTargetResolver resolver;
         private readonly TutorialWaitingOptions waiting;
@@ -19,6 +20,10 @@ namespace Dreamy.Tutorial
         private Guid boundToken;
         private bool bound;
         private Func<TutorialResult> retry;
+        private readonly List<string> unavailableTargets = new();
+        private readonly List<TutorialTargetIssue> targetIssues = new();
+        public TutorialDiagnosticsSnapshot GetDiagnostics() => new(service.GetState(), unavailableTargets,
+            waitingToken == Guid.Empty ? 0 : Math.Max(0, waiting.Clock() - waitingSince), timedOut, targetIssues);
         public TutorialPresenter(ITutorialService service, ITutorialView view, ITutorialTargetResolver resolver, TutorialWaitingOptions waiting = null)
         {
             this.service = service ?? throw new ArgumentNullException(nameof(service));
@@ -33,10 +38,13 @@ namespace Dreamy.Tutorial
         {
             if (!bound)
             {
+                if (service is ITutorialPresentationOwnership ownership && !ownership.TryAcquirePresentation(this))
+                    throw new InvalidOperationException("Tutorial service already has an active presenter.");
                 bound = true; service.StateChanged += Render; view.NextRequested += Next; view.SkipRequested += Skip; view.RetryRequested += Retry;
                 if (view is ITutorialWaitingView recovery) recovery.RecoveryRequested += Recover;
             }
-            Tick();
+            try { Tick(); }
+            catch { Dispose(); throw; }
         }
         // Host calls once per frame after layout; target changes do not mutate the gameplay service from render callbacks.
         public void Tick()
@@ -56,12 +64,17 @@ namespace Dreamy.Tutorial
                     target.Clicked += clickHandler;
                 }
             }
-            focusTargets.Clear(); inputTargets.Clear();
+            focusTargets.Clear(); inputTargets.Clear(); unavailableTargets.Clear(); targetIssues.Clear();
             if (state.Step != null && state.Status != TutorialStatus.Suspended)
             {
                 bool available = Resolve(state.Step.FocusTargetIds, focusTargets);
                 available &= Resolve(state.Step.InputTargetIds, inputTargets);
-                if (!string.IsNullOrWhiteSpace(state.Step.TargetId)) available &= target?.IsAvailable ?? false;
+                if (!string.IsNullOrWhiteSpace(state.Step.TargetId))
+                {
+                    bool ready = target?.IsAvailable ?? false;
+                    available &= ready;
+                    if (!ready) Missing(state.Step.TargetId, target);
+                }
                 service.SetTargetAvailable(state.StepToken, available);
             }
             UpdateWaiting();
@@ -73,10 +86,20 @@ namespace Dreamy.Tutorial
             foreach (var id in ids)
             {
                 resolver.TryResolve(id, out var item);
-                available &= item?.IsAvailable ?? false;
+                bool ready = item?.IsAvailable ?? false;
+                available &= ready;
+                if (!ready) Missing(id, item);
                 if (item != null) results.Add(item);
             }
             return available;
+        }
+        private void Missing(string id, ITutorialTarget item)
+        {
+            if (unavailableTargets.Contains(id)) return;
+            unavailableTargets.Add(id);
+            string reason = (item as ITutorialTargetDiagnostics)?.UnavailableReason;
+            targetIssues.Add(new TutorialTargetIssue(id, !string.IsNullOrWhiteSpace(reason) ? reason :
+                item == null ? "target.missing" : "target.unavailable"));
         }
         private void UpdateWaiting()
         {
@@ -86,7 +109,8 @@ namespace Dreamy.Tutorial
             double now = waiting.Clock();
             if (waitingToken != state.StepToken)
             { waitingToken = state.StepToken; waitingSince = now; timedOut = false; }
-            if (!timedOut && waiting.TimeoutSeconds > 0 && now - waitingSince >= waiting.TimeoutSeconds)
+            double timeout = state.Step?.WaitingTimeoutSeconds ?? waiting.TimeoutSeconds;
+            if (!timedOut && timeout > 0 && now - waitingSince >= timeout)
             {
                 timedOut = true;
                 waiting.TargetTimedOut?.Invoke(state);
@@ -115,6 +139,8 @@ namespace Dreamy.Tutorial
                 else view.Render(state, completionTarget);
                 if (state.Status == TutorialStatus.WaitingForTarget && view is ITutorialWaitingView recovery)
                     recovery.RenderWaiting(state, waitingToken == state.StepToken && timedOut);
+                if (state.ErrorCode == TutorialErrorCode.PersistenceFailed)
+                    view.ShowError("tutorial.save.failed");
             }
         }
         private void Next()
@@ -123,13 +149,24 @@ namespace Dreamy.Tutorial
             Execute(() => service.TryAdvance(captured));
         }
         private void Skip() => Execute(() => service.TrySkip());
-        private void Retry() { if (retry != null) Execute(retry); }
+        private void Retry()
+        {
+            if (service is ITutorialPersistence persistence && persistence.PendingOperation != null)
+            {
+                Guid operationId = persistence.PendingOperation.Id;
+                Execute(() => persistence.RetryPending(operationId));
+            }
+            else if (retry != null) Execute(retry);
+        }
         public TutorialResult ReportSignal(string key, Guid token) => Execute(() => service.ReportSignal(key, token));
         private TutorialResult Execute(Func<TutorialResult> command)
         {
             if (!bound) return TutorialResult.NotActive;
             TutorialResult result = command();
-            retry = result == TutorialResult.SaveFailed ? command : null;
+            // Legacy implementations can still retry locally; invalid callbacks never erase a pending retry.
+            if (result == TutorialResult.SaveFailed && service is not ITutorialPersistence) retry = command;
+            else if (result == TutorialResult.Started || result == TutorialResult.Advanced ||
+                     result == TutorialResult.Completed || result == TutorialResult.Skipped) retry = null;
             Handle(result); return result;
         }
         private void Handle(TutorialResult result)
@@ -142,8 +179,9 @@ namespace Dreamy.Tutorial
             if (!bound) return;
             bound = false; service.StateChanged -= Render; view.NextRequested -= Next; view.SkipRequested -= Skip; view.RetryRequested -= Retry; retry = null;
             if (view is ITutorialWaitingView recovery) recovery.RecoveryRequested -= Recover;
-            waitingToken = Guid.Empty; timedOut = false; focusTargets.Clear(); inputTargets.Clear();
-            UnbindTarget(); view.Hide();
+            waitingToken = Guid.Empty; timedOut = false; focusTargets.Clear(); inputTargets.Clear(); unavailableTargets.Clear(); targetIssues.Clear();
+            try { UnbindTarget(); view.Hide(); }
+            finally { if (service is ITutorialPresentationOwnership ownership) ownership.ReleasePresentation(this); }
         }
         private void UnbindTarget()
         {

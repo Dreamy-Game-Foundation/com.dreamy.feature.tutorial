@@ -11,6 +11,9 @@ namespace Dreamy.Tutorial
         [JsonProperty("targetId")] public string TargetId { get; private set; }
         [JsonProperty("focusTargetIds")] private List<string> focusTargetIds;
         [JsonProperty("inputTargetIds")] private List<string> inputTargetIds;
+        [JsonProperty("blockedInputScopes")] private List<string> blockedInputScopes;
+        [JsonIgnore] public IReadOnlyList<string> BlockedInputScopes => blockedInputScopes?.AsReadOnly() ?? (IReadOnlyList<string>)System.Array.Empty<string>();
+        [JsonProperty("waitingTimeoutSeconds")] public double? WaitingTimeoutSeconds { get; private set; }
         private IReadOnlyList<string> resolvedFocus, resolvedInput, legacyTargets;
         // Missing lists preserve the legacy single-target behavior; explicit [] means none.
         [JsonIgnore] public IReadOnlyList<string> FocusTargetIds => resolvedFocus ??= focusTargetIds?.AsReadOnly() ?? LegacyTargets;

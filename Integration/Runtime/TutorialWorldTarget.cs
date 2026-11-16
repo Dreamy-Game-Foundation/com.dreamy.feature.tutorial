@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 namespace Dreamy.Tutorial.Integration
 {
     [RequireComponent(typeof(Collider))]
@@ -15,6 +16,7 @@ namespace Dreamy.Tutorial.Integration
         public string Id => targetId;
         public event Action Clicked;
         public bool IsAvailable => registered && isActiveAndEnabled && targetCollider != null && targetCollider.enabled &&
+            targetCollider.gameObject.activeInHierarchy &&
             targetCamera != null && targetCamera.isActiveAndEnabled && TryGetScreenRect(out _);
         public void Configure(string id, TutorialTargetRegistry owner, Camera camera, Collider collider)
         {
@@ -47,7 +49,10 @@ namespace Dreamy.Tutorial.Integration
         {
             if (!IsAvailable || !targetCamera.pixelRect.Contains(screenPoint)) return false;
             Ray ray = targetCamera.ScreenPointToRay(screenPoint);
-            return Physics.Raycast(ray, out RaycastHit hit, targetCamera.farClipPlane, interactionMask, QueryTriggerInteraction.Collide) &&
+            float distance = (targetCamera.farClipPlane - targetCamera.nearClipPlane) /
+                Vector3.Dot(ray.direction, targetCamera.transform.forward);
+            return targetCollider.gameObject.scene.GetPhysicsScene().Raycast(ray.origin, ray.direction,
+                out RaycastHit hit, distance, interactionMask, QueryTriggerInteraction.Collide) &&
                 hit.collider == targetCollider;
         }
         public void OnPointerClick(PointerEventData eventData)

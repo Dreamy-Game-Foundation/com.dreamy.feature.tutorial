@@ -92,17 +92,17 @@ namespace Dreamy.Tutorial.Integration
             }
             bool active = state.Status == TutorialStatus.ActiveStep;
             if (recoveryButton != null && state.Status != TutorialStatus.WaitingForTarget) recoveryButton.gameObject.SetActive(false);
-            if (string.IsNullOrEmpty(state.Error)) hasError = false;
+            hasError = state.CanRetry || (!string.IsNullOrEmpty(state.Error) && hasError);
             if (!hasError && message != null)
                 message.text = active ? (ResolveMessage?.Invoke(state.Step.MessageKey) ?? state.Step.MessageKey) : (ResolveMessage?.Invoke(WaitingMessageKey) ?? WaitingMessageKey);
             if (nextButton != null) nextButton.gameObject.SetActive(active && state.Step.CompletionMode == TutorialCompletionMode.Next && !hasError);
-            if (skipButton != null) skipButton.gameObject.SetActive(state.AllowSkip);
+            if (skipButton != null) skipButton.gameObject.SetActive(state.AllowSkip && !state.CanRetry);
             if (retryButton != null) retryButton.gameObject.SetActive(hasError);
         }
         public void ShowError(string value)
         {
             hasError = true;
-            if (message != null) message.text = value;
+            if (message != null) message.text = ResolveMessage?.Invoke(value) ?? value;
             if (retryButton != null) retryButton.gameObject.SetActive(true);
         }
         public void Hide()

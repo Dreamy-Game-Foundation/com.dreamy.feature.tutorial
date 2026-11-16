@@ -9,7 +9,10 @@ namespace Dreamy.Tutorial.Integration
         [SerializeField] private TutorialTargetRegistry registry;
         private PanelPresenterHost host;
         private ITutorialService service;
+        private bool opened;
         public ITutorialService Service => service;
+        public TutorialDiagnosticsSnapshot GetDiagnostics() => host?.Presenter is TutorialPresenter presenter
+            ? presenter.GetDiagnostics() : null;
         private sealed class ViewBinding { public ITutorialView View; }
         public void Initialize(ITutorialService tutorialService, TutorialOverlay view, TutorialTargetRegistry targets)
             => Initialize(tutorialService, (ITutorialView)view, targets);
@@ -40,34 +43,42 @@ namespace Dreamy.Tutorial.Integration
         }
         private void Bind(PanelPresenterFactory factory, ITutorialService tutorialService, object view)
         {
-            host?.Dispose();
-            if (service != null && !ReferenceEquals(service, tutorialService)) service.Suspend();
+            Close();
             service = tutorialService;
             host = new PanelPresenterHost(factory, view);
             if (isActiveAndEnabled) Open();
         }
         private void Open()
         {
-            host?.Show();
-            if (host?.Presenter is not TutorialPresenter)
+            if (opened) return;
+            try
             {
-                host?.Dispose();
-                throw new InvalidOperationException("Register the concrete tutorial view type with a TutorialPresenter in the factory.");
+                host?.Show();
+                if (host?.Presenter is not TutorialPresenter presenter || !ReferenceEquals(presenter.Service, service))
+                    throw new InvalidOperationException("Register the concrete tutorial view type with a TutorialPresenter using this service.");
+                opened = true;
+                service.Resume();
+                host.Tick();
             }
-            service.Resume();
-            host.Tick();
+            catch { Close(); throw; }
+        }
+        private void Close()
+        {
+            bool wasOpen = opened; opened = false;
+            try { host?.Dispose(); }
+            finally { if (wasOpen) service?.Suspend(); }
         }
         private void OnEnable() { if (service != null) Open(); }
-        private void LateUpdate() => host?.Tick();
-        public TutorialResult ReportSignal(string key, Guid token) => host?.Presenter is TutorialPresenter presenter
+        private void LateUpdate() { if (opened) host?.Tick(); }
+        public TutorialResult ReportSignal(string key, Guid token) => opened && host?.Presenter is TutorialPresenter presenter
             ? presenter.ReportSignal(key, token) : TutorialResult.NotActive;
-        private void OnDisable() { host?.Dispose(); service?.Suspend(); }
+        private void OnDisable() => Close();
         private void OnApplicationPause(bool paused)
         {
             if (service == null || !isActiveAndEnabled) return;
-            if (paused) { host?.Dispose(); service.Suspend(); }
+            if (paused) Close();
             else Open();
         }
-        private void OnDestroy() { host?.Dispose(); host = null; }
+        private void OnDestroy() { Close(); host = null; }
     }
 }

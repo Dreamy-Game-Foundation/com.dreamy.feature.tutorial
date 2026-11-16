@@ -68,5 +68,24 @@ namespace Dreamy.Tutorial.Tests
             Assert.That(view.Error, Is.Not.Empty); store.Fail = false; view.Retry();
             Assert.That(model.GetState().Status, Is.EqualTo(TutorialStatus.Completed));
         }
+        [Test] public void InvalidCallback_DoesNotErasePendingSaveRetry()
+        {
+            var store = new TutorialTestStore(); var model = new TutorialModel(TutorialModelTests.Catalog(), store);
+            var view = new View(); using var presenter = new TutorialPresenter(model, view, new Resolver());
+            model.TryStart("other"); presenter.Show(); var token = model.GetState().StepToken;
+            store.Fail = true; view.Next();
+            presenter.ReportSignal("stale", token);
+            store.Fail = false; view.Retry();
+            Assert.That(model.GetState().Status, Is.EqualTo(TutorialStatus.Completed));
+        }
+        [Test] public void SecondPresenter_CannotDriveReadinessUntilFirstIsDisposed()
+        {
+            var model = new TutorialModel(TutorialModelTests.Catalog(), new TutorialTestStore()); model.TryStart("other");
+            var first = new TutorialPresenter(model, new View(), new Resolver());
+            using var second = new TutorialPresenter(model, new View(), new Resolver());
+            try { first.Show(); Assert.Throws<InvalidOperationException>(() => second.Show()); }
+            finally { first.Dispose(); }
+            Assert.DoesNotThrow(() => second.Show());
+        }
     }
 }

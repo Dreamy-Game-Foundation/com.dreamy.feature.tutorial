@@ -1,8 +1,8 @@
 {
   "name": "com.dreamy.feature.tutorial",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Dreamy Tutorial",
-  "description": "Checkpointed tutorial flows with custom views, multi-focus UI and 2D/3D target adapters.",
+  "description": "Checkpointed cross-genre tutorials with model-owned save retry, scoped input, conditions, diagnostics and custom UI/world adapters.",
   "unity": "6000.0",
   "license": "UNLICENSED",
   "author": {

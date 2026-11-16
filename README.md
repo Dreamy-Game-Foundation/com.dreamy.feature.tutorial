@@ -1,5 +1,87 @@
 # Dreamy Tutorial
 
+## Phiên bản 0.3.0 — 2026-11-16
+
+Pending completion/retry thuộc model và giữ được qua presenter reopen/pause trong cùng service lifetime. Bổ sung capability progress/events/diagnostics, signal/condition bridge, input scope lease, timeout theo step, catalog audit và Inspector chỉ đọc. Có bốn mẫu tích hợp puzzle/action/idle/simulation dùng chung runtime. Contract service/view hiện có và save schema version 1 được giữ nguyên; xem [hướng dẫn mở rộng 0.3](Documentation~/extensibility-0.3.md) và [CHANGELOG](CHANGELOG.md).
+
+Pending trong RAM không bảo đảm sống qua process kill; game sở hữu đối soát gameplay không thể lặp lại. Sample mới là ví dụ tích hợp có test, không phải bốn game hoàn chỉnh. Import đúng một bản sample khi nâng cấp, tránh trùng assembly với bản cũ trong Assets/Samples.
+
+## Bắt đầu nhanh
+
+Dễ nhất là bắt đầu bằng một flow tuyến tính, overlay có sẵn và ba completion mode:
+
+| Mode | Cách hoàn thành | Dùng cho |
+| --- | --- | --- |
+| `Next` | Người chơi bấm Next trên view | Giới thiệu/hướng dẫn đọc |
+| `TargetClick` | Bấm target đã đăng ký đúng ID | Button UI hoặc object 2D/3D |
+| `HostSignal` | Game xác nhận hành động thành công | Upgrade, placement, hit, objective |
+
+### 1. Tạo catalog
+
+Catalog mặc định đặt tại `Resources/DataConfig/tutorialCatalog.json`. Không tạo nhiều document cùng key. Ví dụ:
+
+```json
+{
+  "catalogId": "game-tutorial",
+  "revision": 1,
+  "flows": [{
+    "id": "onboarding",
+    "allowSkip": true,
+    "steps": [
+      { "id": "intro", "messageKey": "tutorial.intro", "completionMode": "Next" },
+      { "id": "upgrade", "messageKey": "tutorial.upgrade", "completionMode": "HostSignal", "signalKey": "upgrade.confirmed" }
+    ]
+  }]
+}
+```
+
+### 2. Cài và bind ở composition root
+
+Trong script root, dùng namespace `Dreamy.Tutorial`; các component Unity thuộc `Dreamy.Tutorial.Integration`. Root đã sở hữu DataConfig/Datasave: gọi `TutorialInstaller.RegisterConfig(dataConfig)` **trước** lần `dataConfig.InitializeAsync(...)` dùng chung. Sau khi config/save sẵn sàng:
+
+```csharp
+// dataConfig, datasave, controller, overlay và registry do root/scene cung cấp.
+ITutorialService tutorial = TutorialInstaller.Install(
+    dataConfig.GetTable<TutorialCatalogConfig>(), datasave, "tutorials");
+controller.Initialize(tutorial, overlay, registry);
+overlay.ResolveMessage = localization.Resolve; // Resolver của game: string key -> string.
+TutorialResult result = tutorial.TryStart("onboarding");
+// Root xử lý AlreadyCompleted/AlreadySkipped, SaveFailed hoặc MigrationRequired nếu có.
+```
+
+`localization.Resolve` là resolver của host, không phải API localization được package tự tạo. Nếu dùng factory chung, đăng ký concrete view trước rồi gọi overload controller nhận factory; xem phần lifecycle bên dưới. Chỉ có một presenter hoạt động trên mỗi service; không tự tạo presenter thứ hai khi controller đang sở hữu lifecycle. Root unregister service khi teardown.
+
+### 3. Nối gameplay
+
+Khi đã vào bước HostSignal `upgrade`, capture handle **trước** thao tác gameplay; chỉ report sau khi game xác nhận thao tác thành công:
+
+```csharp
+using var signal = new TutorialSignalHandle(tutorial, "upgrade.confirmed");
+// Thực hiện upgrade tại game; host sở hữu validation và cancellation.
+// Sau khi gameplay xác nhận thành công:
+TutorialResult result = signal.ReportSuccess();
+```
+
+Nếu thao tác async thì giữ handle đến khi có kết quả; callback cũ sau suspend/resume sẽ bị từ chối. SaveFailed không có nghĩa là chạy lại upgrade: nút Retry của presenter lưu lại pending checkpoint theo operation ID. Root xử lý failed start riêng vì lúc đó chưa có active step để hiện overlay.
+
+### 4. Thêm highlight/target khi cần
+
+Gắn adapter và cấu hình cùng `targetId` với JSON: `TutorialUITarget` cho button, `TutorialRectTarget` cho vùng gesture, `TutorialWorldTarget` cho Collider 3D hoặc `TutorialWorldTarget2D` cho Collider2D. Adapter phải có registry/Canvas hoặc camera phù hợp. World click cần EventSystem và PhysicsRaycaster/Physics2DRaycaster tương ứng. Không có target thì bước chờ; recovery do host quyết định.
+
+```json
+{ "id": "open-shop", "messageKey": "tutorial.open-shop", "completionMode": "TargetClick", "targetId": "shop-button", "blockOutsideTarget": true }
+```
+
+Overlay chỉ lọc UI raycast. Nếu game còn đọc input trực tiếp, nối `TutorialInputGate`/`TutorialInputBinding` với backend input của game. Predicate/count/All/Any, input scope, custom view và analytics đều là khả năng bổ sung; không bắt buộc để chạy flow cơ bản.
+
+### Sample, công cụ và phạm vi
+
+Import đúng **một** bản Tutorial Feature. `TutorialDemo.unity` là demo UI/3D; `TutorialGenreExamples` và `crossGenreCatalog.json` là mẫu bridge puzzle/action/idle/simulation, dùng catalog/save key riêng. Đây là ví dụ tích hợp có test, không phải bốn game hoàn chỉnh. Các bản sample đã import thuộc consumer: nâng cấp có chủ đích, không để hai bộ script/asmdef trùng nhau.
+
+Mở **Tools > Dreamy > Tutorial > Inspector and Catalog Preview** để xem state/pending operation hoặc validate JSON draft. Công cụ hiện chỉ đọc/preview, chưa có visual flow graph hay tự nối gameplay event. Flow tuyến tính dùng được ngay qua config và bridge; branching/concurrent flow chưa được cung cấp.
+
+Kiểm chứng 0.3.0: **56/56 EditMode, 34/34 PlayMode** trong consumer độc lập Unity 6000.4.12f1; sandbox MCP cũng đạt 56/56 EditMode. Xem [Verification](Verification~/README.md). Visual capture chưa xác nhận được uGUI; minimum Unity 6000.0, player/device và input backend thực tế vẫn cần kiểm chứng riêng.
+
 ## Phiên bản 0.2.0
 
 Bổ sung custom view qua contract, target world 2D, nhiều focus target và input target độc lập, waiting recovery có timeout và gesture sample. Giữ overload cũ, GUID prefab/scene và save schema. Xem [CHANGELOG](CHANGELOG.md) và [hướng dẫn tích hợp](Documentation~/integration-0.2.md).
@@ -8,7 +90,7 @@ Package thuộc Dreamy Game Studio. Hướng dẫn dưới đây mô tả cấu 
 
 ## Cài package
 
-Dùng Unity 6000.0 trở lên. Sandbox đã tham chiếu package bằng `file:../LocalPackages/com.dreamy.feature.tutorial`. Project khác dùng Package Manager > + > Install package from disk và chọn package.json, hoặc Git URL của repository nội bộ. Cài cả dependency Dreamy/Git vào manifest của game; version dependency không tự cấu hình registry riêng.
+Minimum khai báo là Unity 6000.0; receipt hiện có chạy trên 6000.4.12f1. Sandbox đã tham chiếu package bằng `file:../LocalPackages/com.dreamy.feature.tutorial`. Project khác dùng Package Manager > + > Install package from disk và chọn package.json, hoặc Git URL của repository nội bộ. Cài cả dependency Dreamy/Git vào manifest của game; version dependency không tự cấu hình registry riêng.
 
 Dependency trực tiếp theo package.json:
 
@@ -60,7 +142,7 @@ Tạo TutorialTargetRegistry, TutorialOverlay và TutorialController; controller
 
 ## Import sample
 
-Mở Window > Package Manager, chọn Dreamy Tutorial > Samples > Import. Unity chép vào Assets/Samples/Dreamy Tutorial/0.2.0/. Chuyển cả folder nếu tùy biến, giữ .meta và reference prefab; không giữ bản script/asmdef hoặc Resources document trùng.
+Mở Window > Package Manager, chọn Dreamy Tutorial > Samples > Import. Unity chép vào Assets/Samples/Dreamy Tutorial/0.3.0/. Chuyển cả folder nếu tùy biến, giữ .meta và reference prefab; không giữ bản script/asmdef hoặc Resources document trùng.
 
 - **Tutorial Feature**: nguồn `Samples~/Tutorial Feature`.
   Assembly `Dreamy.Tutorial.Sample.Runtime` reference Dreamy.Tutorial.Runtime, Dreamy.Tutorial.Integration.Runtime, Dreamy.Datasave.Runtime, UnityEngine.UI.

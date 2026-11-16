@@ -45,13 +45,25 @@ manifest = {'dependencies': packages, 'testables': ['com.dreamy.feature.tutorial
 shutil.copy2(host / 'ProjectSettings/ProjectVersion.txt', consumer / 'ProjectSettings/ProjectVersion.txt')
 shutil.copytree(package / 'Samples~/Tutorial Feature', consumer / 'Assets/Tutorial Feature')
 
-# Fingerprint production sources, tests, manifest and asmdefs; release receipts/docs are excluded.
-inputs = sorted(p for p in package.rglob('*') if p.is_file() and '.git' not in p.parts and
-                (p.suffix in {'.cs', '.asmdef'} or p == package / 'package.json'))
-fingerprint = hashlib.sha256()
-for path in inputs:
-    fingerprint.update(str(path.relative_to(package)).encode() + b'\0' + path.read_bytes() + b'\0')
-receipt = {'sourceFingerprint': fingerprint.hexdigest(), 'consumer': str(consumer), 'runs': []}
+# Include sample catalogs and serialized assets as well as C#; exclude receipts/docs.
+def source_fingerprint(root):
+    inputs = [root / 'package.json']
+    for folder in ['Runtime', 'Integration', 'Editor', 'Tests', 'Samples~']:
+        inputs.extend(p for p in (root / folder).rglob('*') if p.is_file() and
+                      p.suffix in {'.cs', '.asmdef', '.json', '.prefab', '.unity', '.meta'})
+    fingerprint = hashlib.sha256()
+    for path in sorted(inputs):
+        fingerprint.update(str(path.relative_to(root)).encode() + b'\0' + path.read_bytes() + b'\0')
+    return fingerprint.hexdigest()
+
+receipt = {'sourceFingerprint': source_fingerprint(package), 'fingerprintScheme': 'package-inputs-v2',
+           'verificationScriptSha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+           'consumer': str(consumer), 'dependencies': {}, 'runs': []}
+for name in ['com.dreamy.core', 'com.dreamy.dataconfig', 'com.dreamy.datasave', 'com.dreamy.ui', 'com.dreamy.assets']:
+    dependency = host / 'LocalPackages' / name
+    receipt['dependencies'][name] = {
+        'version': json.loads((dependency / 'package.json').read_text())['version'],
+        'sourceFingerprint': source_fingerprint(dependency)}
 for mode in (['EditMode', 'PlayMode'] if args.mode == 'both' else [args.mode]):
     result = output / (mode.lower() + '.xml')
     log = output / (mode.lower() + '.log')
@@ -65,3 +77,8 @@ for mode in (['EditMode', 'PlayMode'] if args.mode == 'both' else [args.mode]):
     if status != 0 or summary.get('result') != 'Passed' or int(summary.get('total', 0)) == 0:
         raise SystemExit(f'{mode} failed; inspect {log}')
     print(f"PASS {mode}: {summary['passed']}/{summary['total']}", flush=True)
+receipt['sourceUnchangedDuringVerification'] = receipt['sourceFingerprint'] == source_fingerprint(package)
+receipt['resolvedPackages'] = json.loads((consumer / 'Packages/packages-lock.json').read_text())['dependencies']
+(output / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
+if not receipt['sourceUnchangedDuringVerification']:
+    raise SystemExit('Package inputs changed during verification; rerun with stable sources.')

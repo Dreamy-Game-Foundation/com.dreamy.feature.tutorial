@@ -1,0 +1,109 @@
+{
+  "sourceFingerprint": "a6675790b35b294c2aad60c0f1f6d4ac6e215a52e556664c57a47598bca2ccf7",
+  "fingerprintScheme": "package-inputs-v2",
+  "verificationScriptSha256": "5e0b1c31c3b3832e4686a37cd685269e39a562da3dbf727ca184be11f97a7802",
+  "dependencies": {
+    "com.dreamy.core": {
+      "version": "1.2.0",
+      "sourceFingerprint": "eefd540779d95a9ddb653a978146f690ffa37f96627b9f13c3a90962c51913ba"
+    },
+    "com.dreamy.dataconfig": {
+      "version": "1.0.1",
+      "sourceFingerprint": "1486ba990db2061579eedd38946481d0ba4ce362ab0f278b27f4df26b5c1b44d"
+    },
+    "com.dreamy.datasave": {
+      "version": "1.0.1",
+      "sourceFingerprint": "dc59aeccc5633c978c3ff42c5524da49546da90e3f194e2aa3f1732535505866"
+    },
+    "com.dreamy.ui": {
+      "version": "1.1.0",
+      "sourceFingerprint": "dac60390f422c4746144f81642b7d4851fdcf7ff5ecbd598e6c29816f98222e3"
+    },
+    "com.dreamy.assets": {
+      "version": "1.0.1",
+      "sourceFingerprint": "fc80fa5dc9effebb7d395637ac9a8c03b5005e24b78ee01f17ef04fcdff24231"
+    }
+  },
+  "runs": [
+    {
+      "mode": "EditMode",
+      "command": [
+        "/home/tutrinh/Unity/Hub/Editor/6000.4.12f1/Editor/Unity",
+        "-batchmode",
+        "-nographics",
+        "-projectPath",
+        "/tmp/tutorial-release-0.3.0-20261116/consumer",
+        "-runTests",
+        "-testPlatform",
+        "EditMode",
+        "-assemblyNames",
+        "Dreamy.Tutorial.Editor.Tests",
+        "-testResults",
+        "/tmp/tutorial-release-0.3.0-20261116/editmode.xml",
+        "-logFile",
+        "/tmp/tutorial-release-0.3.0-20261116/editmode.log"
+      ],
+      "exitCode": 0,
+      "summary": {
+        "id": "2",
+        "testcasecount": "56",
+        "result": "Passed",
+        "total": "56",
+        "passed": "56",
+        "failed": "0",
+        "inconclusive": "0",
+        "skipped": "0",
+        "asserts": "0",
+        "engine-version": "3.5.0.0",
+        "clr-version": "4.0.30319.42000",
+        "start-time": "2026-11-16 03:37:08Z",
+        "end-time": "2026-11-16 03:37:09Z",
+        "duration": "0.1838211"
+      }
+    },
+    {
+      "mode": "PlayMode",
+      "command": [
+        "/home/tutrinh/Unity/Hub/Editor/6000.4.12f1/Editor/Unity",
+        "-batchmode",
+        "-nographics",
+        "-projectPath",
+        "/tmp/tutorial-release-0.3.0-20261116/consumer",
+        "-runTests",
+        "-testPlatform",
+        "PlayMode",
+        "-assemblyNames",
+        "Dreamy.Tutorial.PlayMode.Tests;Dreamy.Tutorial.Sample.Tests",
+        "-testResults",
+        "/tmp/tutorial-release-0.3.0-20261116/playmode.xml",
+        "-logFile",
+        "/tmp/tutorial-release-0.3.0-20261116/playmode.log"
+      ],
+      "exitCode": 0,
+      "summary": {
+        "id": "2",
+        "testcasecount": "34",
+        "result": "Passed",
+        "total": "34",
+        "passed": "34",
+        "failed": "0",
+        "inconclusive": "0",
+        "skipped": "0",
+        "asserts": "0",
+        "engine-version": "3.5.0.0",
+        "clr-version": "4.0.30319.42000",
+        "start-time": "2026-11-16 03:37:18Z",
+        "end-time": "2026-11-16 03:37:19Z",
+        "duration": "0.3488772"
+      }
+    }
+  ],
+  "sourceUnchangedDuringVerification": true,
+  "packageVersion": "0.3.0",
+  "unityVersion": "6000.4.12f1",
+  "limitations": [
+    "No successful visual uGUI capture",
+    "No player/device or minimum Unity 6000.0 verification",
+    "Pending operations survive only within the same service lifetime"
+  ]
+}

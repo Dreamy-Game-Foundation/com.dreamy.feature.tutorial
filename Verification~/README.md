@@ -1,3 +1,9 @@
+# Kiểm chứng bản 0.3.0
+
+Ngày 2026-11-16, consumer độc lập Unity 6000.4.12f1 chạy **56/56 EditMode và 34/34 PlayMode**, không skip. Sandbox MCP cũng đạt 56/56 EditMode. Receipt cùng package tại [receipt-0.3.0.json](receipt-0.3.0.json). XML/evidence đầy đủ tại `docs/evidence/tutorial-extensibility` trong sandbox; hướng dẫn API tại `Documentation~/extensibility-0.3.md`. Source không thay đổi trong và sau lượt kiểm chứng. Fingerprint scheme mới gồm JSON/sample assets/meta và ghi riêng dependency/verifier hash.
+
+Đây là bằng chứng compile/behavior; preview uGUI chỉ thu được nền nên visual gate chưa đạt. Chưa kiểm chứng player/device hoặc minimum Unity 6000.0. `receipt.json` bên dưới vẫn là receipt lịch sử 0.2.0, không dùng để chứng nhận source 0.3.0.
+
 # Kiểm chứng bản 0.2.0
 
 Ngày 2026-11-09, Unity 6000.4.12f1, Linux Editor. Consumer độc lập biên dịch source package/dependency và chạy **33/33 EditMode, 17/17 PlayMode**, không skip. Baseline trước thay đổi: 27/27 EditMode. Fingerprint source, manifest, asmdefs và test C# nằm trong `receipt.json`; commit phát hành được đánh dấu bằng tag local `v0.2.0`. Không có publication/push tự động.

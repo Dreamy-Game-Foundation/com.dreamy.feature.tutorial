@@ -35,6 +35,7 @@ namespace Dreamy.Tutorial.Tests
             public void ShowError(string message) { }
             public void Hide() { }
             public void Recover() => RecoveryRequested?.Invoke();
+            public void Retry() => RetryRequested?.Invoke();
         }
         private static TutorialCatalogConfig Catalog(string extra = "", string mode = "Next")
         {
@@ -66,6 +67,27 @@ namespace Dreamy.Tutorial.Tests
                 factory.Register<View>(v => new TutorialPresenter(model, v, resolver));
                 controller.Initialize(factory, model, view, resolver); model.TryStart("flow"); root.SetActive(true);
                 Assert.That(view.Renders, Is.GreaterThan(0));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+        [TestCase(false)] [TestCase(true)] public void Controller_ReopenRetainsPendingCompletion(bool applicationPause)
+        {
+            var root = new GameObject("Controller"); root.SetActive(false);
+            try
+            {
+                var store = new TutorialLifecycleTestStore();
+                var model = new TutorialModel(Catalog(",\"signalKey\":\"done\"", "HostSignal"), store);
+                var view = new View(); var controller = root.AddComponent<TutorialController>();
+                controller.Initialize(model, view, new Resolver()); model.TryStart("flow"); root.SetActive(true);
+                store.Fail = true;
+                Assert.That(controller.ReportSignal("done", model.GetState().StepToken), Is.EqualTo(TutorialResult.SaveFailed));
+                if (applicationPause) controller.SendMessage("OnApplicationPause", true);
+                else root.SetActive(false);
+                store.Fail = false;
+                if (applicationPause) controller.SendMessage("OnApplicationPause", false);
+                else root.SetActive(true);
+                view.Retry();
+                Assert.That(model.GetState().Status, Is.EqualTo(TutorialStatus.Completed));
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0] - 2026-11-16
+
+- Own failed checkpoint transitions in TutorialModel with immutable operation IDs and optional ITutorialPersistence retry. Preserve pending completion through presenter disposal, suspend/resume and invalid callbacks; never replay a gameplay action for save retry.
+- Query the collider's owning 3D physics scene and camera clipping range for world-target input.
+- Add optional progress, lifecycle events, presentation ownership and target diagnostics contracts without changing ITutorialService/ITutorialView. Isolate subscriber exceptions with a host diagnostic sink.
+- Add token-scoped signal handles, predicate/count/All/Any conditions, reference-counted input scope leases and disposable input policy binding; game authority stays in host bridges.
+- Add optional blockedInputScopes and per-step waitingTimeoutSeconds with legacy catalog defaults. Keep save schema version 1; reject catalog downgrade/invalid flow progress without resetting saves.
+- Add catalog/localization/target audit and a read-only runtime Inspector/catalog draft preview.
+- Add four executable cross-genre integration examples and regressions for reopen/save failures, stale sessions and dynamic targets. Preserve existing sample scene/prefab GUIDs.
+- Expand consumer verification fingerprints to include sample catalogs/assets/metas and dependency inputs. Verified 56/56 EditMode and 34/34 PlayMode tests on Unity 6000.4.12f1; visual/player/device gates remain unverified.
+- Bump 0.2.0 to 0.3.0 for additive optional contracts and catalog fields; preserve existing service/view interfaces, save schema version 1 and serialized asset GUIDs. Add a first-integration quick start and migration guidance.
+
 ## [0.2.0] - 2026-11-09
 
 - Bind custom ITutorialView/ITutorialTargetResolver through TutorialController and the presenter host; preserve legacy overloads and serialized fields. Add generic sample factory registration.
