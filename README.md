@@ -1,5 +1,23 @@
 # Dreamy Tutorial
 
+<!-- DREAMY-QUICKSTART:START -->
+## Dùng nhanh
+
+Bản đồ API đọc từ source; xem signature tại file được dẫn trước khi gọi. Các thao tác dưới đây không thay thế hướng dẫn tích hợp hoặc bằng chứng runtime.
+
+- [`TutorialInstaller.RegisterConfig`](Runtime/Installation/TutorialInstaller.cs)
+- [`TutorialInstaller.Install`](Runtime/Installation/TutorialInstaller.cs)
+- [`TutorialModel.TryAcquirePresentation`](Runtime/Domain/TutorialModel.cs)
+- [`TutorialModel.ReleasePresentation`](Runtime/Domain/TutorialModel.cs)
+- [`TutorialModel.GetState`](Runtime/Domain/TutorialModel.cs)
+
+**Asmdef:** `Dreamy.Tutorial.Editor`, `Dreamy.Tutorial.Integration.Runtime`, `Dreamy.Tutorial.Runtime`.
+
+**Dependency:** `com.dreamy.core` ≥ 1.2.0, `com.dreamy.dataconfig` ≥ 1.0.1, `com.dreamy.datasave` ≥ 1.0.1, `com.unity.nuget.newtonsoft-json` ≥ 3.2.1, `com.unity.ugui` ≥ 2.0.0, `com.unity.modules.physics` ≥ 1.0.0, `com.dreamy.ui` ≥ 1.1.0, `com.unity.modules.physics2d` ≥ 1.0.0.
+
+Cài dependency trước khi import sample. Khởi tạo tại composition root, truyền dependency xuống consumer; owner giải phóng subscription/tác vụ/handle khi kết thúc. Đọc README đầy đủ để chọn integration/sample đúng owner.
+<!-- DREAMY-QUICKSTART:END -->
+
 ## Phiên bản 0.3.0 — 2026-11-16
 
 Pending completion/retry thuộc model và giữ được qua presenter reopen/pause trong cùng service lifetime. Bổ sung capability progress/events/diagnostics, signal/condition bridge, input scope lease, timeout theo step, catalog audit và Inspector chỉ đọc. Có bốn mẫu tích hợp puzzle/action/idle/simulation dùng chung runtime. Contract service/view hiện có và save schema version 1 được giữ nguyên; xem [hướng dẫn mở rộng 0.3](Documentation~/extensibility-0.3.md) và [CHANGELOG](CHANGELOG.md).
